@@ -9,8 +9,23 @@ import { commentsRouter } from "~/routes/comments.ts";
 import { postsRouter } from "~/routes/posts.ts";
 
 import type { ErrorResponse } from "~/shared/types.ts";
+import { logger, sanitizeError } from "~/lib/logger.ts";
 
 const app = new Hono<Context>();
+
+// Request logging middleware
+app.use("*", async (c, next) => {
+  const start = Date.now();
+  await next();
+  const duration = Date.now() - start;
+  
+  logger.info("Request completed", {
+    method: c.req.method,
+    path: c.req.url,
+    status: c.res.status,
+    duration: `${duration}ms`,
+  });
+});
 
 // Attach user and session to all route context, so that these can be accessed via context in other routes
 app.use("*", cors(), async (c, next) => {
@@ -46,6 +61,14 @@ const routes = app
 
 app.onError((err, c) => {
   if (err instanceof HTTPException) {
+    // Log the error for monitoring
+    logger.warn("HTTP Exception", { 
+      status: err.status, 
+      message: err.message,
+      path: c.req.url,
+      method: c.req.method 
+    });
+    
     return (
       err.res ??
       c.json<ErrorResponse>(
@@ -61,13 +84,22 @@ app.onError((err, c) => {
       )
     );
   }
+  
+  // Log the full error details server-side
+  logger.error("Unhandled server error", {
+    message: err.message,
+    stack: err.stack,
+    path: c.req.url,
+    method: c.req.method,
+  });
+  
+  // Return sanitized error to client
+  const sanitized = sanitizeError(err);
   return c.json<ErrorResponse>(
     {
       success: false,
-      error:
-        process.env.NODE_ENV === "production"
-          ? "Internal server error"
-          : (err.stack ?? err.message),
+      error: sanitized.message,
+      code: sanitized.code,
     },
     500,
   );

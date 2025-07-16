@@ -14,6 +14,7 @@ export type ErrorResponse = {
   success: false;
   error: string;
   isFormError?: boolean;
+  code?: string;
 };
 
 export const loginSchema = z.object({

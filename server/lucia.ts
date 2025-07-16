@@ -4,8 +4,9 @@ import { Lucia } from "lucia";
 export const lucia = new Lucia(adapter, {
   sessionCookie: {
     attributes: {
-      // set to `true` when using HTTPS
-      secure: process.env.NODE_ENV === "production",
+      secure: true,
+      httpOnly: true,
+      sameSite: "strict",
     },
   },
   getUserAttributes: (att) => {

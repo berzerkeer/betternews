@@ -1,4 +1,4 @@
-import { integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { integer, pgTable, serial, text, timestamp, unique } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm/relations";
 
 import { userTable } from "~/db/schemas/auth.ts";
@@ -7,14 +7,20 @@ import { postsTable } from "~/db/schemas/posts.ts";
 
 export const postUpvotesTable = pgTable("post_upvotes", {
   id: serial("id").primaryKey(),
-  postId: integer("post_id").notNull(),
-  userId: text("user_id").notNull(),
+  postId: integer("post_id")
+    .notNull()
+    .references(() => postsTable.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => userTable.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", {
     withTimezone: true,
   })
     .defaultNow()
     .notNull(),
-});
+}, (table) => ({
+  uniqueUserPost: unique().on(table.userId, table.postId),
+}));
 
 export const postUpvotesRelations = relations(postUpvotesTable, ({ one }) => ({
   post: one(postsTable, {
@@ -31,14 +37,20 @@ export const postUpvotesRelations = relations(postUpvotesTable, ({ one }) => ({
 
 export const commentUpvotesTable = pgTable("comment_upvotes", {
   id: serial("id").primaryKey(),
-  commentId: integer("comment_id").notNull(),
-  userId: text("user_id").notNull(),
+  commentId: integer("comment_id")
+    .notNull()
+    .references(() => commentsTable.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => userTable.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", {
     withTimezone: true,
   })
     .defaultNow()
     .notNull(),
-});
+}, (table) => ({
+  uniqueUserComment: unique().on(table.userId, table.commentId),
+}));
 
 export const commentUpvotesRelations = relations(
   commentUpvotesTable,
